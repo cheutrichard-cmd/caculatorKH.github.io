@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sale System</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+body{
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg,#6dd5ed,#2193b0);
+    margin:0;
+    padding:15px;
+}
+
+.container{
+    background:white;
+    max-width:800px;
+    margin:auto;
+    padding:20px;
+    border-radius:15px;
+    box-shadow:0 5px 15px rgba(0,0,0,0.2);
+}
+
+h2{
+    text-align:center;
+}
+
+.form-group{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-bottom:10px;
+}
+
+.form-group input{
+    flex:1;
+    min-width:120px;
+    padding:10px;
+    border-radius:8px;
+    border:1px solid #ccc;
+    font-size:16px;
+}
+
+button{
+    width:100%;
+    padding:12px;
+    background:#2193b0;
+    color:white;
+    border:none;
+    border-radius:8px;
+    font-size:16px;
+    cursor:pointer;
+    margin-top:8px;
+}
+
+button:hover{
+    background:#17687e;
+}
+
+.table-wrapper{
+    overflow-x:auto;
+}
+
+table{
+    width:100%;
+    margin-top:20px;
+    border-collapse:collapse;
+    min-width:500px;
+}
+
+th,td{
+    border:1px solid #ddd;
+    padding:10px;
+    text-align:center;
+}
+
+th{
+    background:#2193b0;
+    color:white;
+}
+
+.total{
+    margin-top:15px;
+    font-size:18px;
+    font-weight:bold;
+    text-align:right;
+    color:green;
+}
+
+.action-btn{
+    padding:4px 8px;
+    margin:2px;
+    border:none;
+    border-radius:5px;
+    cursor:pointer;
+    color:white;
+}
+
+.edit-btn{ background:#f39c12; }
+.delete-btn{ background:#e74c3c; }
+
+@media(max-width:600px){
+    .form-group{
+        flex-direction:column;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>🛒 ប្រព័ន្ធគណនាលក់</h2>
+
+<div class="form-group">
+    <input type="text" id="name" placeholder="ឈ្មោះទំនិញ">
+    <input type="number" id="qty" placeholder="ចំនួន">
+    <input type="number" id="price" placeholder="តម្លៃ (រៀល)">
+</div>
+
+<button onclick="addItem()">បន្ថែម</button>
+<button onclick="exportPDF()">📄 Export Invoice PDF</button>
+
+<div class="table-wrapper">
+<table>
+    <thead>
+        <tr>
+            <th>ល.រ</th>
+            <th>ឈ្មោះ</th>
+            <th>ចំនួន</th>
+            <th>តម្លៃ</th>
+            <th>សរុប</th>
+            <th>ចាត់ការ</th>
+        </tr>
+    </thead>
+    <tbody id="tableBody"></tbody>
+</table>
+</div>
+
+<div class="total" id="grandTotal">
+    តម្លៃសរុបទាំងអស់: 0 ៛
+</div>
+
+</div>
+
+<script>
+let count = 0;
+let totalAll = 0;
+let items = [];
+
+// Add new item
+function addItem(){
+    let name = document.getElementById("name").value;
+    let qty = parseFloat(document.getElementById("qty").value);
+    let price = parseFloat(document.getElementById("price").value);
+
+    if(!name || !qty || !price){
+        alert("សូមបញ្ចូលព័ត៌មាន!");
+        return;
+    }
+
+    let total = qty * price;
+
+    count++;
+    items.push({id: count, name, qty, price, total});
+    updateTable();
+    clearInputs();
+}
+
+// Update table
+function updateTable(){
+    let tableBody = document.getElementById("tableBody");
+    tableBody.innerHTML = "";
+    totalAll = 0;
+
+    items.forEach((item, index) => {
+        totalAll += item.total;
+        let row = document.createElement("tr");
+        row.innerHTML = `
+            <td>${index+1}</td>
+            <td>${item.name}</td>
+            <td>${item.qty}</td>
+            <td>${item.price} ៛</td>
+            <td>${item.total} ៛</td>
+            <td>
+                <button class="action-btn edit-btn" onclick="editItem(${item.id})">កែ</button>
+                <button class="action-btn delete-btn" onclick="deleteItem(${item.id})">លុប</button>
+            </td>
+        `;
+        tableBody.appendChild(row);
+    });
+
+    document.getElementById("grandTotal").innerHTML = "តម្លៃសរុបទាំងអស់: " + totalAll + " ៛";
+}
+
+// Clear input fields
+function clearInputs(){
+    document.getElementById("name").value = "";
+    document.getElementById("qty").value = "";
+    document.getElementById("price").value = "";
+}
+
+// Delete item
+function deleteItem(id){
+    items = items.filter(item => item.id !== id);
+    updateTable();
+}
+
+// Edit item
+function editItem(id){
+    let item = items.find(i => i.id === id);
+    if(item){
+        document.getElementById("name").value = item.name;
+        document.getElementById("qty").value = item.qty;
+        document.getElementById("price").value = item.price;
+        deleteItem(id); // remove old row while editing
+    }
+}
+
+// Export PDF
+function exportPDF(){
+    const { jsPDF } = window.jspdf;
+    let doc = new jsPDF();
+
+    doc.setFontSize(18);
+    doc.text("Invoice Sale System", 60, 20);
+
+    let y = 40;
+    doc.setFontSize(12);
+
+    items.forEach(item => {
+        doc.text(
+            `${item.name}  Qty:${item.qty}  Price:${item.price}៛  Total:${item.total}៛`,
+            10,
+            y
+        );
+        y += 10;
+    });
+
+    doc.text(`Grand Total: ${totalAll}៛`, 10, y + 10);
+    doc.save("invoice.pdf");
+}
+</script>
+
+</body>
+</html>
